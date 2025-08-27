@@ -50,7 +50,10 @@ interface ChartData {
 const DataChart: React.FC<DataChartProps> = ({ type, data, title, height = 400 }) => {
   // Process data for chart
   const processDataForChart = (): ChartData => {
+    console.log(`🎨 DataChart processing data:`, data);
+
     if (!data || data.length < 2) {
+      console.log(`❌ DataChart: Insufficient data (${data?.length || 0} rows)`);
       return {
         labels: [],
         datasets: []
@@ -60,8 +63,16 @@ const DataChart: React.FC<DataChartProps> = ({ type, data, title, height = 400 }
     const headers = data[0];
     const rows = data.slice(1);
 
+    console.log(`📋 DataChart headers:`, headers);
+    console.log(`📊 DataChart data rows:`, rows.length);
+
     // Extract labels (first column - usually region names)
-    const labels = rows.map(row => String(row[0] || 'Unknown'));
+    const labels = rows.map((row, index) => {
+      const label = String(row[0] || `Row ${index + 1}`);
+      return label.trim() || `Item ${index + 1}`;
+    });
+
+    console.log(`🏷️ DataChart labels:`, labels);
 
     // Extract datasets (year columns)
     const datasets = [];
@@ -78,14 +89,39 @@ const DataChart: React.FC<DataChartProps> = ({ type, data, title, height = 400 }
 
     // For each year column (starting from index 1)
     for (let i = 1; i < headers.length; i++) {
-      const year = String(headers[i]);
-      const values = rows.map(row => {
-        const value = parseFloat(String(row[i] || 0));
-        return isNaN(value) ? 0 : value;
+      const rawHeader = headers[i];
+      let year = String(rawHeader || `Column ${i}`).trim();
+
+      // Clean up the year label - remove any non-numeric characters except spaces and dashes
+      if (year.match(/^\d{4}$/)) {
+        // It's a pure year like "2011"
+        year = year;
+      } else if (year.includes('20') && year.length > 4) {
+        // Extract year from text like "Data 2011" or "Tahun 2011"
+        const yearMatch = year.match(/20\d{2}/);
+        if (yearMatch) {
+          year = yearMatch[0];
+        }
+      }
+
+      console.log(`📅 DataChart year column ${i}: "${rawHeader}" → "${year}"`);
+
+      const values = rows.map((row, rowIndex) => {
+        const rawValue = row[i];
+        let value = parseFloat(String(rawValue || 0).replace(/[^\d.-]/g, ''));
+
+        if (isNaN(value)) {
+          console.log(`⚠️ DataChart: Invalid value at row ${rowIndex}, col ${i}: "${rawValue}" → 0`);
+          value = 0;
+        }
+
+        return value;
       });
 
+      console.log(`💹 DataChart values for "${year}":`, values);
+
       const colorIndex = (i - 1) % colors.length;
-      
+
       if (type === 'bar' || type === 'line') {
         datasets.push({
           label: year,
@@ -108,6 +144,8 @@ const DataChart: React.FC<DataChartProps> = ({ type, data, title, height = 400 }
         }
       }
     }
+
+    console.log(`✅ DataChart final datasets:`, datasets.map(d => ({ label: d.label, dataPoints: d.data.length })));
 
     return {
       labels,
