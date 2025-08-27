@@ -776,6 +776,73 @@ const getAvailableYearsFromSelectedTables = () => {
     }
   };
 
+  const refreshYearDetection = () => {
+    console.log("🔄 REFRESHING YEAR DETECTION...");
+
+    if (uploadedSheets.length === 0) {
+      showError("Tidak ada data yang diupload untuk dianalisis");
+      return;
+    }
+
+    const allDetectedYears = new Set<number>();
+
+    uploadedSheets.forEach((sheet, sheetIndex) => {
+      console.log(`🔍 Re-scanning sheet ${sheetIndex}: ${sheet.name}`);
+
+      sheet.data.forEach((row, rowIndex) => {
+        row.forEach((cell, colIndex) => {
+          const cellValue = String(cell).trim();
+
+          // Enhanced year detection patterns
+          const yearPatterns = [
+            /\b(20[0-9]{2})\b/g,           // 2000-2099
+            /\b(201[0-9])\b/g,             // 2010-2019
+            /\b(202[0-9])\b/g,             // 2020-2029
+            /^(20[0-9]{2})$/,              // Exact 4-digit year
+          ];
+
+          // Direct number parsing
+          const numValue = parseFloat(cellValue);
+          if (!isNaN(numValue) && numValue >= 2000 && numValue <= new Date().getFullYear() + 5 && numValue % 1 === 0) {
+            allDetectedYears.add(numValue);
+            console.log(`✅ Found year ${numValue} as number in sheet "${sheet.name}" at row ${rowIndex}, col ${colIndex}`);
+          }
+
+          // Pattern matching
+          yearPatterns.forEach(pattern => {
+            const matches = cellValue.match(pattern);
+            if (matches) {
+              matches.forEach(match => {
+                const year = parseInt(match);
+                if (year >= 2000 && year <= new Date().getFullYear() + 5) {
+                  allDetectedYears.add(year);
+                  console.log(`✅ Found year ${year} in pattern "${cellValue}" in sheet "${sheet.name}" at row ${rowIndex}, col ${colIndex}`);
+                }
+              });
+            }
+          });
+        });
+      });
+    });
+
+    const sortedYears = Array.from(allDetectedYears).sort((a, b) => a - b);
+    console.log(`🎯 REFRESHED DETECTION FOUND:`, sortedYears);
+
+    if (sortedYears.length > 0) {
+      setAvailableYears(sortedYears);
+      setSelectedYears([]); // Clear current selection so user can see all available years
+
+      // If we're on step 4, go back to step 3 to allow re-selection
+      if (currentStep === 4) {
+        setCurrentStep(3);
+      }
+
+      showSuccess(`Terdeteksi ${sortedYears.length} tahun: ${sortedYears.join(", ")}. Silakan pilih tahun yang diinginkan.`);
+    } else {
+      showError("Tidak dapat mendeteksi tahun dalam data. Pastikan data Excel mengandung kolom tahun yang jelas.");
+    }
+  };
+
   const clearAllSelections = () => {
     setSelectedTables([]);
     setSelectedYears([]);
