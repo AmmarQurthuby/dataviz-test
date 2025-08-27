@@ -1450,6 +1450,26 @@ const getAvailableYearsFromSelectedTables = () => {
                   </button>
                   <button
                     onClick={() => {
+                      console.log("🔍 DEBUGGING CHART DATA:");
+                      dataSelection.tables.forEach((table, index) => {
+                        console.log(`\nTable ${index + 1}: ${table.name}`);
+                        console.log("Headers:", table.previewData[0]);
+                        console.log("Sample rows:", table.previewData.slice(1, 3));
+                        console.log("Data structure:", {
+                          rows: table.previewData.length - 1,
+                          columns: table.previewData[0]?.length || 0,
+                          yearColumns: table.previewData[0]?.slice(1) || []
+                        });
+                      });
+                      alert("Chart debug info logged to console (F12). Check for any 'unknown' values or data issues.");
+                    }}
+                    className="bps-btn-outline text-xs"
+                    title="Debug data yang dikirim ke chart"
+                  >
+                    🔍 Debug Chart
+                  </button>
+                  <button
+                    onClick={() => {
                       console.log("🚀 FORCE APPLY FILTER FOR YEARS:", dataSelection.selectedYears);
 
                       if (dataSelection.selectedYears.length === 0) {
