@@ -89,26 +89,91 @@ const SAMPLE_TABLES = [
 // ...existing code...
 
 const filterTableDataByYears = (tableData: any[][], selectedYears: number[]) => {
-  if (!tableData || tableData.length === 0 || selectedYears.length === 0) return tableData;
+  console.log(`🔍 FILTERING DATA FOR YEARS: ${selectedYears.join(", ")}`);
 
-  const headers = tableData[0];
-  if (!headers) return tableData;
+  if (!tableData || tableData.length === 0 || selectedYears.length === 0) {
+    console.log("⚠️ No data or years to filter, returning original data");
+    return tableData;
+  }
 
-  // Temukan kolom tahun yang sesuai
+  // Check if we have at least one row
+  if (tableData.length < 1) {
+    console.log("⚠️ No rows in table data");
+    return tableData;
+  }
+
+  // Find headers - might be in first OR second row
+  let headerRowIndex = 0;
+  let headers = tableData[0];
+
+  // If first row doesn't contain years, check second row
+  const firstRowYearCount = headers.filter(h => {
+    const num = parseInt(String(h).trim());
+    return !isNaN(num) && num >= 2000 && num <= 2030;
+  }).length;
+
+  if (firstRowYearCount === 0 && tableData.length > 1) {
+    console.log("📋 First row has no years, checking second row...");
+    headerRowIndex = 1;
+    headers = tableData[1];
+  }
+
+  console.log(`📋 Using row ${headerRowIndex} as headers: ${headers.join(" | ")}`);
+
+  // Find which columns contain the selected years
   const yearColumnIndices: number[] = [];
+
   headers.forEach((header, index) => {
-    if (selectedYears.includes(Number(header))) {
+    const headerStr = String(header).trim();
+
+    // Always include first column (usually contains identifiers like "Jenis Pengeluaran")
+    if (index === 0) {
       yearColumnIndices.push(index);
+      console.log(`✅ Including first column: "${headerStr}"`);
+      return;
+    }
+
+    // Parse header as year
+    const headerYear = parseInt(headerStr);
+
+    // Check if this header is one of our selected years
+    if (!isNaN(headerYear) && selectedYears.includes(headerYear)) {
+      yearColumnIndices.push(index);
+      console.log(`✅ Including year column ${index}: "${headerStr}" (Year: ${headerYear})`);
+    } else {
+      console.log(`❌ Excluding column ${index}: "${headerStr}" (not in selected years: ${selectedYears.join(", ")})`);
     }
   });
 
-  // Selalu sertakan kolom non-tahun (misal kolom pertama: wilayah)
-  if (!yearColumnIndices.includes(0)) {
-    yearColumnIndices.unshift(0);
+  console.log(`📊 FINAL: Selected ${yearColumnIndices.length} columns: ${yearColumnIndices.map(i => headers[i]).join(", ")}`);
+
+  // Must have at least 2 columns (identifier + at least 1 year)
+  if (yearColumnIndices.length < 2) {
+    console.log(`❌ ERROR: Only found ${yearColumnIndices.length} columns (need at least 2)`);
+    console.log(`Available headers: ${headers.join(", ")}`);
+    console.log(`Selected years: ${selectedYears.join(", ")}`);
+    console.log(`⚠️ RETURNING ORIGINAL DATA - FILTERING FAILED`);
+    return tableData;
   }
 
-  // Filter kolom pada setiap baris
-  return tableData.map(row => yearColumnIndices.map(idx => row[idx]));
+  // Filter all rows to only include selected year columns
+  const filteredData = tableData.map((row, rowIndex) => {
+    const filteredRow = yearColumnIndices.map(colIndex => {
+      const value = row[colIndex];
+      return value !== undefined && value !== null ? value : "";
+    });
+
+    if (rowIndex === 0) {
+      console.log(`Row ${rowIndex} filtered: [${row.join(", ")}] → [${filteredRow.join(", ")}]`);
+    }
+
+    return filteredRow;
+  });
+
+  console.log(`✅ SUCCESS: Filtered from ${headers.length} to ${yearColumnIndices.length} columns`);
+  console.log(`✅ New headers: ${filteredData[headerRowIndex]?.join(", ") || "N/A"}`);
+
+  return filteredData;
 };
 // ...existing code...
 
@@ -127,6 +192,7 @@ export default function Index() {
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
   const [debugInfo, setDebugInfo] = useState<string>("");
+  const [selectedRowsForDeletion, setSelectedRowsForDeletion] = useState<{[tableId: string]: Set<number>}>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   
@@ -180,36 +246,36 @@ const getAvailableYearsFromSelectedTables = () => {
 
   const yearsFromSelectedTables = new Set<number>();
 
-    selectedTables.forEach(tableId => {
-      if (uploadedSheets.length > 0 && tableId.startsWith('sheet-')) {
-        // Handle uploaded sheets
-        const sheetIndex = parseInt(tableId.replace('sheet-', ''));
-        if (sheetIndex >= 0 && sheetIndex < uploadedSheets.length) {
-          const sheet = uploadedSheets[sheetIndex];
-          if (sheet.data && sheet.data.length > 0) {
-            console.log(`=== DETECTING YEARS FROM SHEET: ${sheet.name} ===`);
-            
-            // First, check header row for years
-            const headers = sheet.data[0];
-            if (headers && headers.length > 0) {
-              console.log("Checking headers for years:", headers);
-              headers.forEach((header, colIndex) => {
+  selectedTables.forEach(tableId => {
+    if (uploadedSheets.length > 0 && tableId.startsWith('sheet-')) {
+      // Handle uploaded sheets
+      const sheetIndex = parseInt(tableId.replace('sheet-', ''));
+      if (sheetIndex >= 0 && sheetIndex < uploadedSheets.length) {
+        const sheet = uploadedSheets[sheetIndex];
+        if (sheet.data && sheet.data.length > 0) {
+          console.log(`🔍 DETECTING YEARS FROM SHEET: ${sheet.name}`);
+
+          // Check ALL rows, not just first 3, to find all year columns
+          sheet.data.forEach((row, rowIndex) => {
+            if (rowIndex === 0) {
+              // Header row - check each column for year
+              row.forEach((header, colIndex) => {
                 const headerStr = String(header).trim();
-                console.log(`Checking header "${headerStr}" at column ${colIndex}`);
-                
-                // Method 1: Direct integer parsing
+
+                // Method 1: Direct integer parsing for exact year
                 const headerYear = parseInt(headerStr);
                 if (!isNaN(headerYear) && headerYear >= 1990 && headerYear <= new Date().getFullYear() + 5) {
                   yearsFromSelectedTables.add(headerYear);
                   console.log(`✅ Found year ${headerYear} in header at column ${colIndex}`);
                 }
-                
-                // Method 2: Check for year patterns in header
+
+                // Method 2: Look for years in text like "Data 2020", "Tahun 2021", etc.
                 const yearPatterns = [
                   /\b(20[0-9]{2})\b/g,           // 2000-2099
-                  /\b(19[0-9]{2})\b/g,           // 1900-1999
+                  /\b(201[0-9])\b/g,             // 2010-2019 specifically
+                  /\b(202[0-9])\b/g,             // 2020-2029 specifically
                 ];
-                
+
                 yearPatterns.forEach(pattern => {
                   const matches = headerStr.match(pattern);
                   if (matches) {
@@ -217,69 +283,58 @@ const getAvailableYearsFromSelectedTables = () => {
                       const year = parseInt(match);
                       if (year >= 1990 && year <= new Date().getFullYear() + 5) {
                         yearsFromSelectedTables.add(year);
-                        console.log(`✅ Found year ${year} in header pattern at column ${colIndex}`);
+                        console.log(`✅ Found year ${year} in header pattern "${headerStr}" at column ${colIndex}`);
                       }
                     });
                   }
                 });
               });
-            }
-            
-            // If no years found in headers, check first few data rows
-            if (yearsFromSelectedTables.size === 0) {
-              console.log("No years found in headers, checking data rows...");
-              const rowsToCheck = sheet.data.slice(1, Math.min(4, sheet.data.length));
-              
-              rowsToCheck.forEach((row, rowIndex) => {
-                row.forEach((cell, colIndex) => {
-                  const cellValue = String(cell).trim();
-                  
-                  // Check for year patterns in data cells
-                  const yearPatterns = [
-                    /\b(20[0-9]{2})\b/g,           // 2000-2099
-                    /\b(19[0-9]{2})\b/g,           // 1900-1999
-                  ];
-                  
-                  yearPatterns.forEach(pattern => {
-                    const matches = cellValue.match(pattern);
-                    if (matches) {
-                      matches.forEach(match => {
-                        const year = parseInt(match);
-                        if (year >= 1990 && year <= new Date().getFullYear() + 5) {
-                          yearsFromSelectedTables.add(year);
-                          console.log(`✅ Found year ${year} in data at row ${rowIndex + 1}, col ${colIndex}: "${cellValue}"`);
-                        }
-                      });
+            } else if (rowIndex < 5) {
+              // Check first few data rows for years that might be in cells
+              row.forEach((cell, colIndex) => {
+                const cellValue = String(cell).trim();
+
+                // Only check if cell looks like a year (4 digits)
+                if (/^\d{4}$/.test(cellValue)) {
+                  const cellYear = parseInt(cellValue);
+                  if (cellYear >= 1990 && cellYear <= new Date().getFullYear() + 5) {
+                    yearsFromSelectedTables.add(cellYear);
+                    console.log(`✅ Found year ${cellYear} in data cell at row ${rowIndex}, col ${colIndex}`);
+                  }
+                }
+
+                // Look for year patterns in text
+                const yearMatches = cellValue.match(/\b(20[0-9]{2})\b/g);
+                if (yearMatches) {
+                  yearMatches.forEach(match => {
+                    const year = parseInt(match);
+                    if (year >= 1990 && year <= new Date().getFullYear() + 5) {
+                      yearsFromSelectedTables.add(year);
+                      console.log(`✅ Found year ${year} in data text "${cellValue}" at row ${rowIndex}, col ${colIndex}`);
                     }
                   });
-                  
-                  // Also try parsing as pure number
-                  const numValue = parseFloat(cellValue);
-                  if (!isNaN(numValue) && numValue >= 1990 && numValue <= new Date().getFullYear() + 5 && numValue % 1 === 0) {
-                    yearsFromSelectedTables.add(numValue);
-                    console.log(`✅ Found year ${numValue} as number at row ${rowIndex + 1}, col ${colIndex}`);
-                  }
-                });
+                }
               });
             }
-            
-            console.log(`Years detected from sheet "${sheet.name}":`, Array.from(yearsFromSelectedTables));
-          }
-        }
-      } else {
-        // Handle sample tables
-        const sampleTable = SAMPLE_TABLES.find(t => t.id === tableId);
-        if (sampleTable) {
-          console.log(`Using years from sample table "${sampleTable.name}":`, sampleTable.years);
-          sampleTable.years.forEach(year => yearsFromSelectedTables.add(year));
+          });
+
+          console.log(`📊 Years detected from sheet "${sheet.name}":`, Array.from(yearsFromSelectedTables).sort((a, b) => a - b));
         }
       }
-    });
+    } else {
+      // Handle sample tables
+      const sampleTable = SAMPLE_TABLES.find(t => t.id === tableId);
+      if (sampleTable) {
+        console.log(`📋 Using years from sample table "${sampleTable.name}":`, sampleTable.years);
+        sampleTable.years.forEach(year => yearsFromSelectedTables.add(year));
+      }
+    }
+  });
 
-    const result = Array.from(yearsFromSelectedTables).sort((a, b) => a - b);
-    console.log(`Final available years from selected tables:`, result);
-    return result;
-  };
+  const result = Array.from(yearsFromSelectedTables).sort((a, b) => a - b);
+  console.log(`🎯 FINAL available years from selected tables:`, result);
+  return result;
+};
 
   const validateFileUpload = (files: FileList): boolean => {
     setErrors([]);
@@ -579,10 +634,11 @@ const getAvailableYearsFromSelectedTables = () => {
   };
 
   const selectAllYears = () => {
-    if (selectedYears.length === availableYears.length) {
+    const currentAvailableYears = getAvailableYearsFromSelectedTables();
+    if (selectedYears.length === currentAvailableYears.length) {
       setSelectedYears([]);
     } else {
-      setSelectedYears([...availableYears]);
+      setSelectedYears([...currentAvailableYears]);
     }
   };
 
@@ -712,6 +768,73 @@ const getAvailableYearsFromSelectedTables = () => {
     }
   };
 
+  const refreshYearDetection = () => {
+    console.log("🔄 REFRESHING YEAR DETECTION...");
+
+    if (uploadedSheets.length === 0) {
+      showError("Tidak ada data yang diupload untuk dianalisis");
+      return;
+    }
+
+    const allDetectedYears = new Set<number>();
+
+    uploadedSheets.forEach((sheet, sheetIndex) => {
+      console.log(`🔍 Re-scanning sheet ${sheetIndex}: ${sheet.name}`);
+
+      sheet.data.forEach((row, rowIndex) => {
+        row.forEach((cell, colIndex) => {
+          const cellValue = String(cell).trim();
+
+          // Enhanced year detection patterns
+          const yearPatterns = [
+            /\b(20[0-9]{2})\b/g,           // 2000-2099
+            /\b(201[0-9])\b/g,             // 2010-2019
+            /\b(202[0-9])\b/g,             // 2020-2029
+            /^(20[0-9]{2})$/,              // Exact 4-digit year
+          ];
+
+          // Direct number parsing
+          const numValue = parseFloat(cellValue);
+          if (!isNaN(numValue) && numValue >= 2000 && numValue <= new Date().getFullYear() + 5 && numValue % 1 === 0) {
+            allDetectedYears.add(numValue);
+            console.log(`✅ Found year ${numValue} as number in sheet "${sheet.name}" at row ${rowIndex}, col ${colIndex}`);
+          }
+
+          // Pattern matching
+          yearPatterns.forEach(pattern => {
+            const matches = cellValue.match(pattern);
+            if (matches) {
+              matches.forEach(match => {
+                const year = parseInt(match);
+                if (year >= 2000 && year <= new Date().getFullYear() + 5) {
+                  allDetectedYears.add(year);
+                  console.log(`✅ Found year ${year} in pattern "${cellValue}" in sheet "${sheet.name}" at row ${rowIndex}, col ${colIndex}`);
+                }
+              });
+            }
+          });
+        });
+      });
+    });
+
+    const sortedYears = Array.from(allDetectedYears).sort((a, b) => a - b);
+    console.log(`🎯 REFRESHED DETECTION FOUND:`, sortedYears);
+
+    if (sortedYears.length > 0) {
+      setAvailableYears(sortedYears);
+      setSelectedYears([]); // Clear current selection so user can see all available years
+
+      // If we're on step 4, go back to step 3 to allow re-selection
+      if (currentStep === 4) {
+        setCurrentStep(3);
+      }
+
+      showSuccess(`Terdeteksi ${sortedYears.length} tahun: ${sortedYears.join(", ")}. Silakan pilih tahun yang diinginkan.`);
+    } else {
+      showError("Tidak dapat mendeteksi tahun dalam data. Pastikan data Excel mengandung kolom tahun yang jelas.");
+    }
+  };
+
   const clearAllSelections = () => {
     setSelectedTables([]);
     setSelectedYears([]);
@@ -723,6 +846,76 @@ const getAvailableYearsFromSelectedTables = () => {
     setUploadedSheets([]);
     clearAllSelections();
     setDebugInfo(""); // Clear debug info when resetting
+    setSelectedRowsForDeletion({});
+  };
+
+  const toggleRowSelection = (tableId: string, rowIndex: number) => {
+    setSelectedRowsForDeletion(prev => {
+      const newSelection = { ...prev };
+      if (!newSelection[tableId]) {
+        newSelection[tableId] = new Set();
+      }
+
+      if (newSelection[tableId].has(rowIndex)) {
+        newSelection[tableId].delete(rowIndex);
+      } else {
+        newSelection[tableId].add(rowIndex);
+      }
+
+      return newSelection;
+    });
+  };
+
+  const toggleSelectAllRows = (tableId: string, totalRows: number) => {
+    setSelectedRowsForDeletion(prev => {
+      const newSelection = { ...prev };
+      const currentSelection = newSelection[tableId] || new Set();
+
+      if (currentSelection.size === totalRows) {
+        // If all rows are selected, deselect all
+        newSelection[tableId] = new Set();
+      } else {
+        // Select all rows (excluding header row)
+        newSelection[tableId] = new Set(Array.from({length: totalRows}, (_, i) => i));
+      }
+
+      return newSelection;
+    });
+  };
+
+  const deleteSelectedRows = () => {
+    const updatedTables = dataSelection.tables.map(table => {
+      const selectedRows = selectedRowsForDeletion[table.id] || new Set();
+
+      if (selectedRows.size === 0) {
+        return table; // No rows selected for this table
+      }
+
+      // Keep header row (index 0) and filter out selected rows
+      const filteredData = table.previewData.filter((row, index) => {
+        if (index === 0) return true; // Always keep header
+        return !selectedRows.has(index - 1); // Check if data row (index-1) is selected
+      });
+
+      console.log(`🗑️ Deleted ${selectedRows.size} rows from table "${table.name}"`);
+      console.log(`Remaining rows: ${filteredData.length - 1} (excluding header)`);
+
+      return {
+        ...table,
+        previewData: filteredData
+      };
+    });
+
+    setDataSelection({
+      ...dataSelection,
+      tables: updatedTables
+    });
+
+    // Clear selections after deletion
+    setSelectedRowsForDeletion({});
+
+    const totalDeleted = Object.values(selectedRowsForDeletion).reduce((sum, set) => sum + set.size, 0);
+    showSuccess(`Berhasil menghapus ${totalDeleted} baris data`);
   };
 
   const loadSampleData = () => {
@@ -755,126 +948,7 @@ const getAvailableYearsFromSelectedTables = () => {
     table.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // Helper function to filter table data by selected years
-  const filterTableDataByYears = (tableData: any[][], selectedYears: number[]) => {
-    console.log("=== FILTERING DEBUG ===");
-    console.log("Input data:", tableData);
-    console.log("Selected years:", selectedYears);
-    
-    if (!tableData || tableData.length === 0 || selectedYears.length === 0) {
-      console.log("Early return - no data or no years selected");
-      return tableData;
-    }
 
-    // Find year column indices from header row
-    const headers = tableData[0];
-    if (!headers) {
-      console.log("No headers found");
-      return tableData;
-    }
-
-    console.log("Headers:", headers);
-
-    // Find which columns contain the selected years
-    const yearColumnIndices: number[] = [];
-    
-    headers.forEach((header, index) => {
-      if (index === 0) {
-        yearColumnIndices.push(index); // Always include first column (identifiers)
-        console.log(`Always including first column (${header}) at index ${index}`);
-        return;
-      }
-
-      const headerStr = String(header).trim();
-      console.log(`Checking header "${headerStr}" at index ${index}`);
-      
-      // Try multiple year detection methods
-      let isYearColumn = false;
-      let detectedYear = null;
-      
-      // Method 1: Direct integer parsing
-      const headerYear = parseInt(headerStr);
-      if (!isNaN(headerYear) && selectedYears.includes(headerYear)) {
-        isYearColumn = true;
-        detectedYear = headerYear;
-        console.log(`✅ Method 1: Found exact year column ${headerYear} at index ${index}`);
-      }
-      
-      // Method 2: Check if header contains year as substring
-      if (!isYearColumn) {
-        for (const year of selectedYears) {
-          if (headerStr.includes(String(year))) {
-            isYearColumn = true;
-            detectedYear = year;
-            console.log(`✅ Method 2: Found year column containing ${year} at index ${index}`);
-            break;
-          }
-        }
-      }
-      
-      // Method 3: Check for year patterns in header
-      if (!isYearColumn) {
-        const yearPatterns = [
-          new RegExp(`\\b(${selectedYears.join('|')})\\b`, 'g'),
-          new RegExp(`(${selectedYears.join('|')})`, 'g')
-        ];
-        
-        for (const pattern of yearPatterns) {
-          const matches = headerStr.match(pattern);
-          if (matches && matches.length > 0) {
-            isYearColumn = true;
-            detectedYear = parseInt(matches[0]);
-            console.log(`✅ Method 3: Found year pattern ${matches[0]} at index ${index}`);
-            break;
-          }
-        }
-      }
-      
-      // Method 4: Check if header is exactly a year string
-      if (!isYearColumn) {
-        const yearStr = selectedYears.find(year => String(year) === headerStr);
-        if (yearStr) {
-          isYearColumn = true;
-          detectedYear = yearStr;
-          console.log(`✅ Method 4: Found exact year string ${yearStr} at index ${index}`);
-        }
-      }
-      
-      if (isYearColumn && detectedYear !== null) {
-        yearColumnIndices.push(index);
-        console.log(`✅ FINAL: Including column ${index} (${headerStr}) for year ${detectedYear}`);
-      } else {
-        console.log(`❌ Header "${headerStr}" does not match any selected year`);
-      }
-    });
-
-    console.log("Final year column indices:", yearColumnIndices);
-    console.log("Selected columns:", yearColumnIndices.map(i => headers[i]).join(", "));
-
-    // If no year columns found, return original data
-    if (yearColumnIndices.length <= 1) {
-      console.log(`❌ No year columns found for selected years: ${selectedYears.join(", ")}`);
-      console.log(`Available headers: ${headers.join(", ")}`);
-      return tableData;
-    }
-
-    // Filter all rows to only include selected year columns
-    const filteredData = tableData.map((row, rowIndex) => {
-      const filteredRow = yearColumnIndices.map(colIndex => {
-        const value = row[colIndex];
-        console.log(`Row ${rowIndex}, Col ${colIndex}: ${value}`);
-        return value !== undefined && value !== null ? value : "";
-      });
-      console.log(`Filtered row ${rowIndex}: ${row.join(" | ")} -> ${filteredRow.join(" | ")}`);
-      return filteredRow;
-    });
-
-    console.log(`✅ Filtered table data from ${headers.length} to ${yearColumnIndices.length} columns for years: ${selectedYears.join(", ")}`);
-    console.log("Final filtered data:", filteredData);
-    console.log("=== END FILTERING DEBUG ===");
-    
-    return filteredData;
-  };
 
   const getBreadcrumbItems = () => {
     const items = [
@@ -934,20 +1008,30 @@ const getAvailableYearsFromSelectedTables = () => {
       <main className="bps-container py-8">
         {/* Quick Actions */}
         <div className="mb-6 flex flex-wrap gap-3">
-          <button 
+          <button
             onClick={clearAllSelections}
             className="bps-btn-secondary text-sm"
           >
             <RefreshCw className="w-4 h-4 mr-2" />
             Clear All
           </button>
-          <button 
+          <button
             onClick={resetToStart}
             className="bps-btn-secondary text-sm"
           >
             Reset
           </button>
-          <button 
+          {uploadedSheets.length > 0 && (
+            <button
+              onClick={refreshYearDetection}
+              className="bps-btn-primary text-sm"
+              title="Scan ulang semua tahun yang tersedia dalam data Excel"
+            >
+              <Search className="w-4 h-4 mr-2" />
+              Refresh Year Detection
+            </button>
+          )}
+          <button
             onClick={loadSampleData}
             className="bps-btn-primary text-sm"
           >
@@ -1348,10 +1432,173 @@ const getAvailableYearsFromSelectedTables = () => {
         {currentStep === 4 && (
           <div className="bps-card">
             <div className="bps-card-header">
-              <h2 className="text-2xl font-bold text-bps-navy">Data Terpilih</h2>
-              <p className="text-bps-gray-600 mt-2">
-                Review data yang akan dianalisis sebelum melanjutkan
-              </p>
+              <div className="flex items-start justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold text-bps-navy">Data Terpilih</h2>
+                  <p className="text-bps-gray-600 mt-2">
+                    Review data yang akan dianalisis sebelum melanjutkan
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={refreshYearDetection}
+                    className="bps-btn-outline text-sm"
+                    title="Jika tahun yang diinginkan tidak tersedia, klik untuk scan ulang semua tahun dalam data"
+                  >
+                    <Search className="w-4 h-4 mr-2" />
+                    Scan Ulang Tahun
+                  </button>
+                  <button
+                    onClick={() => {
+                      console.log("🔍 DEBUGGING CHART DATA:");
+                      dataSelection.tables.forEach((table, index) => {
+                        console.log(`\n=== Table ${index + 1}: ${table.name} ===`);
+                        console.log("Full data structure:", table.previewData);
+                        console.log("Row 0 (supposed header):", table.previewData[0]);
+                        console.log("Row 1 (first data):", table.previewData[1]);
+                        console.log("Row 2 (second data):", table.previewData[2]);
+
+                        // Check if any row looks like years
+                        table.previewData.forEach((row, rowIdx) => {
+                          const hasYears = row.slice(1).some(cell => {
+                            const str = String(cell || '').trim();
+                            return /^\d{4}$/.test(str) || /^20\d{2}$/.test(str);
+                          });
+                          if (hasYears) {
+                            console.log(`⚠️ Row ${rowIdx} contains year-like values:`, row);
+                          }
+                        });
+
+                        console.log("Data summary:", {
+                          totalRows: table.previewData.length,
+                          totalColumns: table.previewData[0]?.length || 0,
+                          headers: table.previewData[0],
+                          dataRowsCount: table.previewData.length - 1
+                        });
+                      });
+                      alert("Full chart debug info logged to console (F12). Look for rows with year-like values that shouldn't be in charts.");
+                    }}
+                    className="bps-btn-outline text-xs"
+                    title="Debug structure data untuk chart"
+                  >
+                    🔍 Debug Chart Structure
+                  </button>
+                  <button
+                    onClick={() => {
+                      console.log("🧹 CLEANING CHART DATA...");
+
+                      const cleanedTables = dataSelection.tables.map(table => {
+                        const cleanedData = table.previewData.filter((row, rowIndex) => {
+                          // Always keep the first row (header)
+                          if (rowIndex === 0) return true;
+
+                          // Remove rows where first column looks like headers or years
+                          const firstCol = String(row[0] || '').trim();
+                          const isHeaderRow = firstCol.toLowerCase().includes('tahun') ||
+                                            firstCol.toLowerCase().includes('year') ||
+                                            /^\d{4}$/.test(firstCol) ||
+                                            firstCol === '' ||
+                                            firstCol.toLowerCase().includes('jenis');
+
+                          if (isHeaderRow) {
+                            console.log(`🗑️ Removing header-like row from ${table.name}:`, row);
+                            return false;
+                          }
+
+                          return true;
+                        });
+
+                        console.log(`✅ Cleaned ${table.name}: ${table.previewData.length} → ${cleanedData.length} rows`);
+
+                        return {
+                          ...table,
+                          previewData: cleanedData
+                        };
+                      });
+
+                      setDataSelection({
+                        ...dataSelection,
+                        tables: cleanedTables
+                      });
+
+                      showSuccess("Data chart telah dibersihkan dari row header yang duplikat!");
+                    }}
+                    className="bps-btn-primary text-xs"
+                    title="Bersihkan data chart dari row header duplikat"
+                  >
+                    🧹 Clean Chart Data
+                  </button>
+                  <button
+                    onClick={() => {
+                      console.log("🚀 FORCE APPLY FILTER FOR YEARS:", dataSelection.selectedYears);
+
+                      if (dataSelection.selectedYears.length === 0) {
+                        showError("Tidak ada tahun yang dipilih untuk difilter");
+                        return;
+                      }
+
+                      // Get original data from uploaded sheets or sample tables
+                      const reFilteredTables = selectedTables.map(tableId => {
+                        let originalData = null;
+
+                        if (uploadedSheets.length > 0 && tableId.startsWith('sheet-')) {
+                          const sheetIndex = parseInt(tableId.replace('sheet-', ''));
+                          if (sheetIndex >= 0 && sheetIndex < uploadedSheets.length) {
+                            originalData = uploadedSheets[sheetIndex].data;
+                          }
+                        } else {
+                          const sampleTable = SAMPLE_TABLES.find(t => t.id === tableId);
+                          if (sampleTable) {
+                            originalData = sampleTable.previewData;
+                          }
+                        }
+
+                        if (!originalData) {
+                          console.log(`❌ No original data found for table ${tableId}`);
+                          return null;
+                        }
+
+                        console.log(`🔧 Forcing filter on table: ${tableId}`);
+                        console.log(`Original data has ${originalData[0]?.length || 0} columns`);
+                        console.log(`Selected years for filtering:`, dataSelection.selectedYears);
+
+                        const filtered = filterTableDataByYears(originalData, dataSelection.selectedYears);
+
+                        console.log(`Filtered data has ${filtered[0]?.length || 0} columns`);
+
+                        return {
+                          id: tableId,
+                          name: tableId.startsWith('sheet-') ? uploadedSheets[parseInt(tableId.replace('sheet-', ''))].name :
+                                SAMPLE_TABLES.find(t => t.id === tableId)?.name || tableId,
+                          years: dataSelection.selectedYears,
+                          previewData: filtered
+                        };
+                      }).filter(table => table !== null);
+
+                      if (reFilteredTables.length > 0) {
+                        setDataSelection({
+                          tables: reFilteredTables,
+                          selectedYears: dataSelection.selectedYears
+                        });
+
+                        showSuccess(`✅ Filter berhasil diterapkan! Menampilkan ${reFilteredTables[0].previewData[0]?.length || 0} kolom untuk tahun: ${dataSelection.selectedYears.join(", ")}`);
+                      } else {
+                        showError("Gagal menerapkan filter pada data");
+                      }
+                    }}
+                    className="bps-btn-primary text-sm"
+                    title="Paksa terapkan filter tahun pada data asli"
+                  >
+                    🚀 PAKSA TERAPKAN FILTER
+                  </button>
+                  <button
+                    onClick={() => setCurrentStep(3)}
+                    className="bps-btn-secondary text-sm"
+                  >
+                    ← Edit Filter Tahun
+                  </button>
+                </div>
+              </div>
             </div>
 
        {/* Year Filter Indicator */}
@@ -1518,9 +1765,14 @@ const getAvailableYearsFromSelectedTables = () => {
                    )}
                  </div>
                 <div className="flex items-center space-x-3">
-                  <button className="bps-btn-secondary text-sm">
+                  <button
+                    onClick={deleteSelectedRows}
+                    disabled={Object.values(selectedRowsForDeletion).every(set => set.size === 0)}
+                    className={`text-sm ${Object.values(selectedRowsForDeletion).some(set => set.size > 0) ? 'bps-btn-primary' : 'bps-btn-secondary opacity-50 cursor-not-allowed'}`}
+                    title={Object.values(selectedRowsForDeletion).some(set => set.size > 0) ? 'Hapus baris yang dipilih' : 'Pilih baris terlebih dahulu'}
+                  >
                     <Trash2 className="w-4 h-4 mr-2" />
-                    Hapus Baris
+                    Hapus Baris ({Object.values(selectedRowsForDeletion).reduce((sum, set) => sum + set.size, 0)})
                   </button>
                   <button 
                     onClick={() => {
@@ -1558,7 +1810,13 @@ const getAvailableYearsFromSelectedTables = () => {
                         {table.previewData[0] && (
                           <tr>
                             <th className="w-12">
-                              <input type="checkbox" className="year-checkbox" />
+                              <input
+                                type="checkbox"
+                                className="year-checkbox"
+                                checked={(selectedRowsForDeletion[table.id]?.size || 0) === (table.previewData.length - 1) && (table.previewData.length > 1)}
+                                onChange={() => toggleSelectAllRows(table.id, table.previewData.length - 1)}
+                                title="Pilih/batalkan semua baris"
+                              />
                             </th>
                             {table.previewData[0].map((header, i) => (
                               <th key={i}>{header}</th>
@@ -1567,16 +1825,25 @@ const getAvailableYearsFromSelectedTables = () => {
                         )}
                       </thead>
                       <tbody>
-                        {table.previewData.slice(1).map((row, i) => (
-                          <tr key={i}>
-                            <td>
-                              <input type="checkbox" className="year-checkbox" />
-                            </td>
-                            {row.map((cell, j) => (
-                              <td key={j}>{cell}</td>
-                            ))}
-                          </tr>
-                        ))}
+                        {table.previewData.slice(1).map((row, i) => {
+                          const isSelected = selectedRowsForDeletion[table.id]?.has(i) || false;
+                          return (
+                            <tr key={i} className={isSelected ? 'bg-red-50 border-red-200' : ''}>
+                              <td>
+                                <input
+                                  type="checkbox"
+                                  className="year-checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleRowSelection(table.id, i)}
+                                  title={`${isSelected ? 'Batalkan pilihan' : 'Pilih'} baris ${i + 1}`}
+                                />
+                              </td>
+                              {row.map((cell, j) => (
+                                <td key={j} className={isSelected ? 'text-red-600' : ''}>{cell}</td>
+                              ))}
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1670,4 +1937,3 @@ const getAvailableYearsFromSelectedTables = () => {
     </div>
   );
 }
-
