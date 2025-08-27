@@ -846,6 +846,76 @@ const getAvailableYearsFromSelectedTables = () => {
     setUploadedSheets([]);
     clearAllSelections();
     setDebugInfo(""); // Clear debug info when resetting
+    setSelectedRowsForDeletion({});
+  };
+
+  const toggleRowSelection = (tableId: string, rowIndex: number) => {
+    setSelectedRowsForDeletion(prev => {
+      const newSelection = { ...prev };
+      if (!newSelection[tableId]) {
+        newSelection[tableId] = new Set();
+      }
+
+      if (newSelection[tableId].has(rowIndex)) {
+        newSelection[tableId].delete(rowIndex);
+      } else {
+        newSelection[tableId].add(rowIndex);
+      }
+
+      return newSelection;
+    });
+  };
+
+  const toggleSelectAllRows = (tableId: string, totalRows: number) => {
+    setSelectedRowsForDeletion(prev => {
+      const newSelection = { ...prev };
+      const currentSelection = newSelection[tableId] || new Set();
+
+      if (currentSelection.size === totalRows) {
+        // If all rows are selected, deselect all
+        newSelection[tableId] = new Set();
+      } else {
+        // Select all rows (excluding header row)
+        newSelection[tableId] = new Set(Array.from({length: totalRows}, (_, i) => i));
+      }
+
+      return newSelection;
+    });
+  };
+
+  const deleteSelectedRows = () => {
+    const updatedTables = dataSelection.tables.map(table => {
+      const selectedRows = selectedRowsForDeletion[table.id] || new Set();
+
+      if (selectedRows.size === 0) {
+        return table; // No rows selected for this table
+      }
+
+      // Keep header row (index 0) and filter out selected rows
+      const filteredData = table.previewData.filter((row, index) => {
+        if (index === 0) return true; // Always keep header
+        return !selectedRows.has(index - 1); // Check if data row (index-1) is selected
+      });
+
+      console.log(`🗑️ Deleted ${selectedRows.size} rows from table "${table.name}"`);
+      console.log(`Remaining rows: ${filteredData.length - 1} (excluding header)`);
+
+      return {
+        ...table,
+        previewData: filteredData
+      };
+    });
+
+    setDataSelection({
+      ...dataSelection,
+      tables: updatedTables
+    });
+
+    // Clear selections after deletion
+    setSelectedRowsForDeletion({});
+
+    const totalDeleted = Object.values(selectedRowsForDeletion).reduce((sum, set) => sum + set.size, 0);
+    showSuccess(`Berhasil menghapus ${totalDeleted} baris data`);
   };
 
   const loadSampleData = () => {
