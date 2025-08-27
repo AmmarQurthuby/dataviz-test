@@ -89,101 +89,89 @@ const SAMPLE_TABLES = [
 // ...existing code...
 
 const filterTableDataByYears = (tableData: any[][], selectedYears: number[]) => {
-  console.log(`🔍 Filtering data for years: ${selectedYears.join(", ")}`);
+  console.log(`🔍 FILTERING DATA FOR YEARS: ${selectedYears.join(", ")}`);
 
   if (!tableData || tableData.length === 0 || selectedYears.length === 0) {
     console.log("⚠️ No data or years to filter, returning original data");
     return tableData;
   }
 
-  const headers = tableData[0];
-  if (!headers) return tableData;
+  // Check if we have at least one row
+  if (tableData.length < 1) {
+    console.log("⚠️ No rows in table data");
+    return tableData;
+  }
 
-  console.log(`📋 Headers: ${headers.join(" | ")}`);
+  // Find headers - might be in first OR second row
+  let headerRowIndex = 0;
+  let headers = tableData[0];
+
+  // If first row doesn't contain years, check second row
+  const firstRowYearCount = headers.filter(h => {
+    const num = parseInt(String(h).trim());
+    return !isNaN(num) && num >= 2000 && num <= 2030;
+  }).length;
+
+  if (firstRowYearCount === 0 && tableData.length > 1) {
+    console.log("📋 First row has no years, checking second row...");
+    headerRowIndex = 1;
+    headers = tableData[1];
+  }
+
+  console.log(`📋 Using row ${headerRowIndex} as headers: ${headers.join(" | ")}`);
 
   // Find which columns contain the selected years
   const yearColumnIndices: number[] = [];
 
   headers.forEach((header, index) => {
+    const headerStr = String(header).trim();
+
+    // Always include first column (usually contains identifiers like "Jenis Pengeluaran")
     if (index === 0) {
-      yearColumnIndices.push(index); // Always include first column (identifiers)
+      yearColumnIndices.push(index);
+      console.log(`✅ Including first column: "${headerStr}"`);
       return;
     }
 
-    const headerStr = String(header).trim();
-    let isYearColumn = false;
-    let detectedYear = null;
-
-    // Method 1: Direct integer parsing
+    // Parse header as year
     const headerYear = parseInt(headerStr);
+
+    // Check if this header is one of our selected years
     if (!isNaN(headerYear) && selectedYears.includes(headerYear)) {
-      isYearColumn = true;
-      detectedYear = headerYear;
-    }
-
-    // Method 2: Check if header contains year as substring
-    if (!isYearColumn) {
-      for (const year of selectedYears) {
-        if (headerStr.includes(String(year))) {
-          isYearColumn = true;
-          detectedYear = year;
-          break;
-        }
-      }
-    }
-
-    // Method 3: Check for year patterns in header
-    if (!isYearColumn) {
-      const yearPatterns = [
-        new RegExp(`\\b(${selectedYears.join('|')})\\b`, 'g'),
-        new RegExp(`(${selectedYears.join('|')})`, 'g')
-      ];
-
-      for (const pattern of yearPatterns) {
-        const matches = headerStr.match(pattern);
-        if (matches && matches.length > 0) {
-          isYearColumn = true;
-          detectedYear = parseInt(matches[0]);
-          break;
-        }
-      }
-    }
-
-    // Method 4: Check if header is exactly a year string
-    if (!isYearColumn) {
-      const yearStr = selectedYears.find(year => String(year) === headerStr);
-      if (yearStr) {
-        isYearColumn = true;
-        detectedYear = yearStr;
-      }
-    }
-
-    if (isYearColumn && detectedYear !== null) {
       yearColumnIndices.push(index);
-      console.log(`✅ Including column ${index}: "${headerStr}" (Year: ${detectedYear})`);
+      console.log(`✅ Including year column ${index}: "${headerStr}" (Year: ${headerYear})`);
+    } else {
+      console.log(`❌ Excluding column ${index}: "${headerStr}" (not in selected years: ${selectedYears.join(", ")})`);
     }
   });
 
-  console.log(`📊 Selected ${yearColumnIndices.length} columns: ${yearColumnIndices.map(i => headers[i]).join(", ")}`);
+  console.log(`📊 FINAL: Selected ${yearColumnIndices.length} columns: ${yearColumnIndices.map(i => headers[i]).join(", ")}`);
 
-  // If no year columns found besides first column, show error but still try to filter
-  if (yearColumnIndices.length <= 1) {
-    console.log(`❌ No year columns found for selected years: ${selectedYears.join(", ")}`);
+  // Must have at least 2 columns (identifier + at least 1 year)
+  if (yearColumnIndices.length < 2) {
+    console.log(`❌ ERROR: Only found ${yearColumnIndices.length} columns (need at least 2)`);
     console.log(`Available headers: ${headers.join(", ")}`);
-    console.log(`⚠️ Returning original data - filtering failed`);
-    // Still return original data if filtering fails
+    console.log(`Selected years: ${selectedYears.join(", ")}`);
+    console.log(`⚠️ RETURNING ORIGINAL DATA - FILTERING FAILED`);
     return tableData;
   }
 
   // Filter all rows to only include selected year columns
-  const filteredData = tableData.map((row) => {
-    return yearColumnIndices.map(colIndex => {
+  const filteredData = tableData.map((row, rowIndex) => {
+    const filteredRow = yearColumnIndices.map(colIndex => {
       const value = row[colIndex];
       return value !== undefined && value !== null ? value : "";
     });
+
+    if (rowIndex === 0) {
+      console.log(`Row ${rowIndex} filtered: [${row.join(", ")}] → [${filteredRow.join(", ")}]`);
+    }
+
+    return filteredRow;
   });
 
-  console.log(`✅ Successfully filtered from ${headers.length} to ${yearColumnIndices.length} columns`);
+  console.log(`✅ SUCCESS: Filtered from ${headers.length} to ${yearColumnIndices.length} columns`);
+  console.log(`✅ New headers: ${filteredData[headerRowIndex]?.join(", ") || "N/A"}`);
 
   return filteredData;
 };
