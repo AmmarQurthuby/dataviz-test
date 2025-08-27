@@ -769,7 +769,7 @@ const getAvailableYearsFromSelectedTables = () => {
   };
 
   const refreshYearDetection = () => {
-    console.log("���� REFRESHING YEAR DETECTION...");
+    console.log("🔄 REFRESHING YEAR DETECTION...");
 
     if (uploadedSheets.length === 0) {
       showError("Tidak ada data yang diupload untuk dianalisis");
@@ -1482,6 +1482,51 @@ const getAvailableYearsFromSelectedTables = () => {
                     title="Debug structure data untuk chart"
                   >
                     🔍 Debug Chart Structure
+                  </button>
+                  <button
+                    onClick={() => {
+                      console.log("🧹 CLEANING CHART DATA...");
+
+                      const cleanedTables = dataSelection.tables.map(table => {
+                        const cleanedData = table.previewData.filter((row, rowIndex) => {
+                          // Always keep the first row (header)
+                          if (rowIndex === 0) return true;
+
+                          // Remove rows where first column looks like headers or years
+                          const firstCol = String(row[0] || '').trim();
+                          const isHeaderRow = firstCol.toLowerCase().includes('tahun') ||
+                                            firstCol.toLowerCase().includes('year') ||
+                                            /^\d{4}$/.test(firstCol) ||
+                                            firstCol === '' ||
+                                            firstCol.toLowerCase().includes('jenis');
+
+                          if (isHeaderRow) {
+                            console.log(`🗑️ Removing header-like row from ${table.name}:`, row);
+                            return false;
+                          }
+
+                          return true;
+                        });
+
+                        console.log(`✅ Cleaned ${table.name}: ${table.previewData.length} → ${cleanedData.length} rows`);
+
+                        return {
+                          ...table,
+                          previewData: cleanedData
+                        };
+                      });
+
+                      setDataSelection({
+                        ...dataSelection,
+                        tables: cleanedTables
+                      });
+
+                      showSuccess("Data chart telah dibersihkan dari row header yang duplikat!");
+                    }}
+                    className="bps-btn-primary text-xs"
+                    title="Bersihkan data chart dari row header duplikat"
+                  >
+                    🧹 Clean Chart Data
                   </button>
                   <button
                     onClick={() => {
