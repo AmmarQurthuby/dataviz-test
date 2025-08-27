@@ -192,6 +192,7 @@ export default function Index() {
   const [errors, setErrors] = useState<string[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
   const [debugInfo, setDebugInfo] = useState<string>("");
+  const [selectedRowsForDeletion, setSelectedRowsForDeletion] = useState<{[tableId: string]: Set<number>}>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   
