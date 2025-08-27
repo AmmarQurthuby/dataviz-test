@@ -60,19 +60,62 @@ const DataChart: React.FC<DataChartProps> = ({ type, data, title, height = 400 }
       };
     }
 
-    const headers = data[0];
-    const rows = data.slice(1);
+    // Identify header row and data rows
+    let headerRowIndex = 0;
+    let headers = data[0];
+    let dataRows = data.slice(1);
 
-    console.log(`📋 DataChart headers:`, headers);
-    console.log(`📊 DataChart data rows:`, rows.length);
+    // Check if first row contains only years/numbers (might be misplaced header)
+    const firstRowHasOnlyYears = data[0].slice(1).every(cell => {
+      const str = String(cell || '').trim();
+      return str === '' || /^\d{4}$/.test(str) || /^20\d{2}$/.test(str);
+    });
+
+    // Check if second row contains years and first row contains actual data
+    if (data.length > 1) {
+      const secondRowHasYears = data[1].slice(1).every(cell => {
+        const str = String(cell || '').trim();
+        return str === '' || /^\d{4}$/.test(str) || /^20\d{2}$/.test(str);
+      });
+
+      // If first row has only years but second row has actual data, use first row as header
+      if (firstRowHasOnlyYears && !secondRowHasYears) {
+        console.log(`📋 Using row 0 as headers (contains only years)`);
+        headers = data[0];
+        dataRows = data.slice(1);
+      }
+      // If second row has years, it might be the header
+      else if (secondRowHasYears && !firstRowHasOnlyYears) {
+        console.log(`📋 Using row 1 as headers (row 0 seems to be data)`);
+        headers = data[1];
+        dataRows = [data[0], ...data.slice(2)];
+      }
+    }
+
+    console.log(`📋 Final headers:`, headers);
+    console.log(`📊 Final data rows (${dataRows.length}):`, dataRows);
 
     // Extract labels (first column - usually region names)
-    const labels = rows.map((row, index) => {
+    // Exclude any row that looks like a header row (contains years)
+    const filteredDataRows = dataRows.filter(row => {
+      const firstCol = String(row[0] || '').trim();
+      // Skip rows where first column looks like a header or contains years
+      if (firstCol.toLowerCase().includes('tahun') ||
+          firstCol.toLowerCase().includes('year') ||
+          /^\d{4}$/.test(firstCol) ||
+          firstCol === '') {
+        console.log(`⚠️ Skipping potential header row: [${row.join(', ')}]`);
+        return false;
+      }
+      return true;
+    });
+
+    const labels = filteredDataRows.map((row, index) => {
       const label = String(row[0] || `Row ${index + 1}`);
       return label.trim() || `Item ${index + 1}`;
     });
 
-    console.log(`🏷️ DataChart labels:`, labels);
+    console.log(`🏷️ DataChart labels (${labels.length}):`, labels);
 
     // Extract datasets (year columns)
     const datasets = [];
