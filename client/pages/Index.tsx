@@ -1370,10 +1370,30 @@ const getAvailableYearsFromSelectedTables = () => {
         {currentStep === 4 && (
           <div className="bps-card">
             <div className="bps-card-header">
-              <h2 className="text-2xl font-bold text-bps-navy">Data Terpilih</h2>
-              <p className="text-bps-gray-600 mt-2">
-                Review data yang akan dianalisis sebelum melanjutkan
-              </p>
+              <div className="flex items-start justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold text-bps-navy">Data Terpilih</h2>
+                  <p className="text-bps-gray-600 mt-2">
+                    Review data yang akan dianalisis sebelum melanjutkan
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={refreshYearDetection}
+                    className="bps-btn-outline text-sm"
+                    title="Jika tahun yang diinginkan tidak tersedia, klik untuk scan ulang semua tahun dalam data"
+                  >
+                    <Search className="w-4 h-4 mr-2" />
+                    Scan Ulang Tahun
+                  </button>
+                  <button
+                    onClick={() => setCurrentStep(3)}
+                    className="bps-btn-secondary text-sm"
+                  >
+                    ← Edit Filter Tahun
+                  </button>
+                </div>
+              </div>
             </div>
 
        {/* Year Filter Indicator */}
