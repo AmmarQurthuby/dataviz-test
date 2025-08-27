@@ -1390,6 +1390,40 @@ const getAvailableYearsFromSelectedTables = () => {
                     Scan Ulang Tahun
                   </button>
                   <button
+                    onClick={() => {
+                      console.log("🧪 MANUAL FILTER TEST");
+                      console.log("Selected years:", dataSelection.selectedYears);
+                      console.log("Current tables:", dataSelection.tables.length);
+
+                      // Re-apply filtering to current data
+                      const reFilteredTables = dataSelection.tables.map(table => {
+                        console.log(`Testing filter on table: ${table.name}`);
+                        console.log(`Original data columns: ${table.previewData[0]?.length || 0}`);
+                        console.log(`Original headers:`, table.previewData[0]);
+
+                        const filtered = filterTableDataByYears(table.previewData, dataSelection.selectedYears);
+                        console.log(`Filtered data columns: ${filtered[0]?.length || 0}`);
+                        console.log(`Filtered headers:`, filtered[0]);
+
+                        return {
+                          ...table,
+                          previewData: filtered
+                        };
+                      });
+
+                      setDataSelection({
+                        ...dataSelection,
+                        tables: reFilteredTables
+                      });
+
+                      showSuccess(`Filter diterapkan ulang! Sekarang menampilkan ${dataSelection.selectedYears.length} tahun.`);
+                    }}
+                    className="bps-btn-primary text-sm"
+                    title="Terapkan ulang filter tahun ke data saat ini"
+                  >
+                    🔧 Test Filter Ulang
+                  </button>
+                  <button
                     onClick={() => setCurrentStep(3)}
                     className="bps-btn-secondary text-sm"
                   >
