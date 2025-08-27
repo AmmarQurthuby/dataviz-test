@@ -653,10 +653,11 @@ const getAvailableYearsFromSelectedTables = () => {
   };
 
   const selectAllYears = () => {
-    if (selectedYears.length === availableYears.length) {
+    const currentAvailableYears = getAvailableYearsFromSelectedTables();
+    if (selectedYears.length === currentAvailableYears.length) {
       setSelectedYears([]);
     } else {
-      setSelectedYears([...availableYears]);
+      setSelectedYears([...currentAvailableYears]);
     }
   };
 
