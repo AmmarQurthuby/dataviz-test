@@ -1730,7 +1730,13 @@ const getAvailableYearsFromSelectedTables = () => {
                         {table.previewData[0] && (
                           <tr>
                             <th className="w-12">
-                              <input type="checkbox" className="year-checkbox" />
+                              <input
+                                type="checkbox"
+                                className="year-checkbox"
+                                checked={(selectedRowsForDeletion[table.id]?.size || 0) === (table.previewData.length - 1) && (table.previewData.length > 1)}
+                                onChange={() => toggleSelectAllRows(table.id, table.previewData.length - 1)}
+                                title="Pilih/batalkan semua baris"
+                              />
                             </th>
                             {table.previewData[0].map((header, i) => (
                               <th key={i}>{header}</th>
@@ -1739,16 +1745,25 @@ const getAvailableYearsFromSelectedTables = () => {
                         )}
                       </thead>
                       <tbody>
-                        {table.previewData.slice(1).map((row, i) => (
-                          <tr key={i}>
-                            <td>
-                              <input type="checkbox" className="year-checkbox" />
-                            </td>
-                            {row.map((cell, j) => (
-                              <td key={j}>{cell}</td>
-                            ))}
-                          </tr>
-                        ))}
+                        {table.previewData.slice(1).map((row, i) => {
+                          const isSelected = selectedRowsForDeletion[table.id]?.has(i) || false;
+                          return (
+                            <tr key={i} className={isSelected ? 'bg-red-50 border-red-200' : ''}>
+                              <td>
+                                <input
+                                  type="checkbox"
+                                  className="year-checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleRowSelection(table.id, i)}
+                                  title={`${isSelected ? 'Batalkan pilihan' : 'Pilih'} baris ${i + 1}`}
+                                />
+                              </td>
+                              {row.map((cell, j) => (
+                                <td key={j} className={isSelected ? 'text-red-600' : ''}>{cell}</td>
+                              ))}
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
