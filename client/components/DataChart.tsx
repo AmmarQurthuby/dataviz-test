@@ -149,7 +149,7 @@ const DataChart: React.FC<DataChartProps> = ({ type, data, title, height = 400 }
 
       console.log(`📅 DataChart year column ${i}: "${rawHeader}" → "${year}"`);
 
-      const values = rows.map((row, rowIndex) => {
+      const values = filteredDataRows.map((row, rowIndex) => {
         const rawValue = row[i];
         let value = parseFloat(String(rawValue || 0).replace(/[^\d.-]/g, ''));
 
@@ -161,7 +161,7 @@ const DataChart: React.FC<DataChartProps> = ({ type, data, title, height = 400 }
         return value;
       });
 
-      console.log(`💹 DataChart values for "${year}":`, values);
+      console.log(`💹 DataChart values for "${year}" (${values.length} values):`, values);
 
       const colorIndex = (i - 1) % colors.length;
 
