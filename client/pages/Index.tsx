@@ -166,9 +166,12 @@ const filterTableDataByYears = (tableData: any[][], selectedYears: number[]) => 
 
   console.log(`📊 Selected ${yearColumnIndices.length} columns: ${yearColumnIndices.map(i => headers[i]).join(", ")}`);
 
-  // If no year columns found, return original data
+  // If no year columns found besides first column, show error but still try to filter
   if (yearColumnIndices.length <= 1) {
-    console.log(`❌ No year columns found for selected years. Available headers: ${headers.join(", ")}`);
+    console.log(`❌ No year columns found for selected years: ${selectedYears.join(", ")}`);
+    console.log(`Available headers: ${headers.join(", ")}`);
+    console.log(`⚠️ Returning original data - filtering failed`);
+    // Still return original data if filtering fails
     return tableData;
   }
 
