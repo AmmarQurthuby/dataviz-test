@@ -1379,37 +1379,66 @@ const getAvailableYearsFromSelectedTables = () => {
                   </button>
                   <button
                     onClick={() => {
-                      console.log("🧪 MANUAL FILTER TEST");
-                      console.log("Selected years:", dataSelection.selectedYears);
-                      console.log("Current tables:", dataSelection.tables.length);
+                      console.log("🚀 FORCE APPLY FILTER FOR YEARS:", dataSelection.selectedYears);
 
-                      // Re-apply filtering to current data
-                      const reFilteredTables = dataSelection.tables.map(table => {
-                        console.log(`Testing filter on table: ${table.name}`);
-                        console.log(`Original data columns: ${table.previewData[0]?.length || 0}`);
-                        console.log(`Original headers:`, table.previewData[0]);
+                      if (dataSelection.selectedYears.length === 0) {
+                        showError("Tidak ada tahun yang dipilih untuk difilter");
+                        return;
+                      }
 
-                        const filtered = filterTableDataByYears(table.previewData, dataSelection.selectedYears);
-                        console.log(`Filtered data columns: ${filtered[0]?.length || 0}`);
-                        console.log(`Filtered headers:`, filtered[0]);
+                      // Get original data from uploaded sheets or sample tables
+                      const reFilteredTables = selectedTables.map(tableId => {
+                        let originalData = null;
+
+                        if (uploadedSheets.length > 0 && tableId.startsWith('sheet-')) {
+                          const sheetIndex = parseInt(tableId.replace('sheet-', ''));
+                          if (sheetIndex >= 0 && sheetIndex < uploadedSheets.length) {
+                            originalData = uploadedSheets[sheetIndex].data;
+                          }
+                        } else {
+                          const sampleTable = SAMPLE_TABLES.find(t => t.id === tableId);
+                          if (sampleTable) {
+                            originalData = sampleTable.previewData;
+                          }
+                        }
+
+                        if (!originalData) {
+                          console.log(`❌ No original data found for table ${tableId}`);
+                          return null;
+                        }
+
+                        console.log(`🔧 Forcing filter on table: ${tableId}`);
+                        console.log(`Original data has ${originalData[0]?.length || 0} columns`);
+                        console.log(`Selected years for filtering:`, dataSelection.selectedYears);
+
+                        const filtered = filterTableDataByYears(originalData, dataSelection.selectedYears);
+
+                        console.log(`Filtered data has ${filtered[0]?.length || 0} columns`);
 
                         return {
-                          ...table,
+                          id: tableId,
+                          name: tableId.startsWith('sheet-') ? uploadedSheets[parseInt(tableId.replace('sheet-', ''))].name :
+                                SAMPLE_TABLES.find(t => t.id === tableId)?.name || tableId,
+                          years: dataSelection.selectedYears,
                           previewData: filtered
                         };
-                      });
+                      }).filter(table => table !== null);
 
-                      setDataSelection({
-                        ...dataSelection,
-                        tables: reFilteredTables
-                      });
+                      if (reFilteredTables.length > 0) {
+                        setDataSelection({
+                          tables: reFilteredTables,
+                          selectedYears: dataSelection.selectedYears
+                        });
 
-                      showSuccess(`Filter diterapkan ulang! Sekarang menampilkan ${dataSelection.selectedYears.length} tahun.`);
+                        showSuccess(`✅ Filter berhasil diterapkan! Menampilkan ${reFilteredTables[0].previewData[0]?.length || 0} kolom untuk tahun: ${dataSelection.selectedYears.join(", ")}`);
+                      } else {
+                        showError("Gagal menerapkan filter pada data");
+                      }
                     }}
                     className="bps-btn-primary text-sm"
-                    title="Terapkan ulang filter tahun ke data saat ini"
+                    title="Paksa terapkan filter tahun pada data asli"
                   >
-                    🔧 Test Filter Ulang
+                    🚀 PAKSA TERAPKAN FILTER
                   </button>
                   <button
                     onClick={() => setCurrentStep(3)}
