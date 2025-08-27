@@ -946,20 +946,30 @@ const getAvailableYearsFromSelectedTables = () => {
       <main className="bps-container py-8">
         {/* Quick Actions */}
         <div className="mb-6 flex flex-wrap gap-3">
-          <button 
+          <button
             onClick={clearAllSelections}
             className="bps-btn-secondary text-sm"
           >
             <RefreshCw className="w-4 h-4 mr-2" />
             Clear All
           </button>
-          <button 
+          <button
             onClick={resetToStart}
             className="bps-btn-secondary text-sm"
           >
             Reset
           </button>
-          <button 
+          {uploadedSheets.length > 0 && (
+            <button
+              onClick={refreshYearDetection}
+              className="bps-btn-primary text-sm"
+              title="Scan ulang semua tahun yang tersedia dalam data Excel"
+            >
+              <Search className="w-4 h-4 mr-2" />
+              Refresh Year Detection
+            </button>
+          )}
+          <button
             onClick={loadSampleData}
             className="bps-btn-primary text-sm"
           >
