@@ -254,36 +254,36 @@ const getAvailableYearsFromSelectedTables = () => {
 
   const yearsFromSelectedTables = new Set<number>();
 
-    selectedTables.forEach(tableId => {
-      if (uploadedSheets.length > 0 && tableId.startsWith('sheet-')) {
-        // Handle uploaded sheets
-        const sheetIndex = parseInt(tableId.replace('sheet-', ''));
-        if (sheetIndex >= 0 && sheetIndex < uploadedSheets.length) {
-          const sheet = uploadedSheets[sheetIndex];
-          if (sheet.data && sheet.data.length > 0) {
-            console.log(`=== DETECTING YEARS FROM SHEET: ${sheet.name} ===`);
-            
-            // First, check header row for years
-            const headers = sheet.data[0];
-            if (headers && headers.length > 0) {
-              console.log("Checking headers for years:", headers);
-              headers.forEach((header, colIndex) => {
+  selectedTables.forEach(tableId => {
+    if (uploadedSheets.length > 0 && tableId.startsWith('sheet-')) {
+      // Handle uploaded sheets
+      const sheetIndex = parseInt(tableId.replace('sheet-', ''));
+      if (sheetIndex >= 0 && sheetIndex < uploadedSheets.length) {
+        const sheet = uploadedSheets[sheetIndex];
+        if (sheet.data && sheet.data.length > 0) {
+          console.log(`🔍 DETECTING YEARS FROM SHEET: ${sheet.name}`);
+
+          // Check ALL rows, not just first 3, to find all year columns
+          sheet.data.forEach((row, rowIndex) => {
+            if (rowIndex === 0) {
+              // Header row - check each column for year
+              row.forEach((header, colIndex) => {
                 const headerStr = String(header).trim();
-                console.log(`Checking header "${headerStr}" at column ${colIndex}`);
-                
-                // Method 1: Direct integer parsing
+
+                // Method 1: Direct integer parsing for exact year
                 const headerYear = parseInt(headerStr);
                 if (!isNaN(headerYear) && headerYear >= 1990 && headerYear <= new Date().getFullYear() + 5) {
                   yearsFromSelectedTables.add(headerYear);
                   console.log(`✅ Found year ${headerYear} in header at column ${colIndex}`);
                 }
-                
-                // Method 2: Check for year patterns in header
+
+                // Method 2: Look for years in text like "Data 2020", "Tahun 2021", etc.
                 const yearPatterns = [
                   /\b(20[0-9]{2})\b/g,           // 2000-2099
-                  /\b(19[0-9]{2})\b/g,           // 1900-1999
+                  /\b(201[0-9])\b/g,             // 2010-2019 specifically
+                  /\b(202[0-9])\b/g,             // 2020-2029 specifically
                 ];
-                
+
                 yearPatterns.forEach(pattern => {
                   const matches = headerStr.match(pattern);
                   if (matches) {
@@ -291,69 +291,58 @@ const getAvailableYearsFromSelectedTables = () => {
                       const year = parseInt(match);
                       if (year >= 1990 && year <= new Date().getFullYear() + 5) {
                         yearsFromSelectedTables.add(year);
-                        console.log(`✅ Found year ${year} in header pattern at column ${colIndex}`);
+                        console.log(`✅ Found year ${year} in header pattern "${headerStr}" at column ${colIndex}`);
                       }
                     });
                   }
                 });
               });
-            }
-            
-            // If no years found in headers, check first few data rows
-            if (yearsFromSelectedTables.size === 0) {
-              console.log("No years found in headers, checking data rows...");
-              const rowsToCheck = sheet.data.slice(1, Math.min(4, sheet.data.length));
-              
-              rowsToCheck.forEach((row, rowIndex) => {
-                row.forEach((cell, colIndex) => {
-                  const cellValue = String(cell).trim();
-                  
-                  // Check for year patterns in data cells
-                  const yearPatterns = [
-                    /\b(20[0-9]{2})\b/g,           // 2000-2099
-                    /\b(19[0-9]{2})\b/g,           // 1900-1999
-                  ];
-                  
-                  yearPatterns.forEach(pattern => {
-                    const matches = cellValue.match(pattern);
-                    if (matches) {
-                      matches.forEach(match => {
-                        const year = parseInt(match);
-                        if (year >= 1990 && year <= new Date().getFullYear() + 5) {
-                          yearsFromSelectedTables.add(year);
-                          console.log(`✅ Found year ${year} in data at row ${rowIndex + 1}, col ${colIndex}: "${cellValue}"`);
-                        }
-                      });
+            } else if (rowIndex < 5) {
+              // Check first few data rows for years that might be in cells
+              row.forEach((cell, colIndex) => {
+                const cellValue = String(cell).trim();
+
+                // Only check if cell looks like a year (4 digits)
+                if (/^\d{4}$/.test(cellValue)) {
+                  const cellYear = parseInt(cellValue);
+                  if (cellYear >= 1990 && cellYear <= new Date().getFullYear() + 5) {
+                    yearsFromSelectedTables.add(cellYear);
+                    console.log(`✅ Found year ${cellYear} in data cell at row ${rowIndex}, col ${colIndex}`);
+                  }
+                }
+
+                // Look for year patterns in text
+                const yearMatches = cellValue.match(/\b(20[0-9]{2})\b/g);
+                if (yearMatches) {
+                  yearMatches.forEach(match => {
+                    const year = parseInt(match);
+                    if (year >= 1990 && year <= new Date().getFullYear() + 5) {
+                      yearsFromSelectedTables.add(year);
+                      console.log(`✅ Found year ${year} in data text "${cellValue}" at row ${rowIndex}, col ${colIndex}`);
                     }
                   });
-                  
-                  // Also try parsing as pure number
-                  const numValue = parseFloat(cellValue);
-                  if (!isNaN(numValue) && numValue >= 1990 && numValue <= new Date().getFullYear() + 5 && numValue % 1 === 0) {
-                    yearsFromSelectedTables.add(numValue);
-                    console.log(`✅ Found year ${numValue} as number at row ${rowIndex + 1}, col ${colIndex}`);
-                  }
-                });
+                }
               });
             }
-            
-            console.log(`Years detected from sheet "${sheet.name}":`, Array.from(yearsFromSelectedTables));
-          }
-        }
-      } else {
-        // Handle sample tables
-        const sampleTable = SAMPLE_TABLES.find(t => t.id === tableId);
-        if (sampleTable) {
-          console.log(`Using years from sample table "${sampleTable.name}":`, sampleTable.years);
-          sampleTable.years.forEach(year => yearsFromSelectedTables.add(year));
+          });
+
+          console.log(`📊 Years detected from sheet "${sheet.name}":`, Array.from(yearsFromSelectedTables).sort((a, b) => a - b));
         }
       }
-    });
+    } else {
+      // Handle sample tables
+      const sampleTable = SAMPLE_TABLES.find(t => t.id === tableId);
+      if (sampleTable) {
+        console.log(`📋 Using years from sample table "${sampleTable.name}":`, sampleTable.years);
+        sampleTable.years.forEach(year => yearsFromSelectedTables.add(year));
+      }
+    }
+  });
 
-    const result = Array.from(yearsFromSelectedTables).sort((a, b) => a - b);
-    console.log(`Final available years from selected tables:`, result);
-    return result;
-  };
+  const result = Array.from(yearsFromSelectedTables).sort((a, b) => a - b);
+  console.log(`🎯 FINAL available years from selected tables:`, result);
+  return result;
+};
 
   const validateFileUpload = (files: FileList): boolean => {
     setErrors([]);
