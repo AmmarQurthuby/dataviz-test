@@ -769,7 +769,7 @@ const getAvailableYearsFromSelectedTables = () => {
   };
 
   const refreshYearDetection = () => {
-    console.log("🔄 REFRESHING YEAR DETECTION...");
+    console.log("���� REFRESHING YEAR DETECTION...");
 
     if (uploadedSheets.length === 0) {
       showError("Tidak ada data yang diupload untuk dianalisis");
@@ -1452,21 +1452,36 @@ const getAvailableYearsFromSelectedTables = () => {
                     onClick={() => {
                       console.log("🔍 DEBUGGING CHART DATA:");
                       dataSelection.tables.forEach((table, index) => {
-                        console.log(`\nTable ${index + 1}: ${table.name}`);
-                        console.log("Headers:", table.previewData[0]);
-                        console.log("Sample rows:", table.previewData.slice(1, 3));
-                        console.log("Data structure:", {
-                          rows: table.previewData.length - 1,
-                          columns: table.previewData[0]?.length || 0,
-                          yearColumns: table.previewData[0]?.slice(1) || []
+                        console.log(`\n=== Table ${index + 1}: ${table.name} ===`);
+                        console.log("Full data structure:", table.previewData);
+                        console.log("Row 0 (supposed header):", table.previewData[0]);
+                        console.log("Row 1 (first data):", table.previewData[1]);
+                        console.log("Row 2 (second data):", table.previewData[2]);
+
+                        // Check if any row looks like years
+                        table.previewData.forEach((row, rowIdx) => {
+                          const hasYears = row.slice(1).some(cell => {
+                            const str = String(cell || '').trim();
+                            return /^\d{4}$/.test(str) || /^20\d{2}$/.test(str);
+                          });
+                          if (hasYears) {
+                            console.log(`⚠️ Row ${rowIdx} contains year-like values:`, row);
+                          }
+                        });
+
+                        console.log("Data summary:", {
+                          totalRows: table.previewData.length,
+                          totalColumns: table.previewData[0]?.length || 0,
+                          headers: table.previewData[0],
+                          dataRowsCount: table.previewData.length - 1
                         });
                       });
-                      alert("Chart debug info logged to console (F12). Check for any 'unknown' values or data issues.");
+                      alert("Full chart debug info logged to console (F12). Look for rows with year-like values that shouldn't be in charts.");
                     }}
                     className="bps-btn-outline text-xs"
-                    title="Debug data yang dikirim ke chart"
+                    title="Debug structure data untuk chart"
                   >
-                    🔍 Debug Chart
+                    🔍 Debug Chart Structure
                   </button>
                   <button
                     onClick={() => {
