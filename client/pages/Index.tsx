@@ -1685,9 +1685,14 @@ const getAvailableYearsFromSelectedTables = () => {
                    )}
                  </div>
                 <div className="flex items-center space-x-3">
-                  <button className="bps-btn-secondary text-sm">
+                  <button
+                    onClick={deleteSelectedRows}
+                    disabled={Object.values(selectedRowsForDeletion).every(set => set.size === 0)}
+                    className={`text-sm ${Object.values(selectedRowsForDeletion).some(set => set.size > 0) ? 'bps-btn-primary' : 'bps-btn-secondary opacity-50 cursor-not-allowed'}`}
+                    title={Object.values(selectedRowsForDeletion).some(set => set.size > 0) ? 'Hapus baris yang dipilih' : 'Pilih baris terlebih dahulu'}
+                  >
                     <Trash2 className="w-4 h-4 mr-2" />
-                    Hapus Baris
+                    Hapus Baris ({Object.values(selectedRowsForDeletion).reduce((sum, set) => sum + set.size, 0)})
                   </button>
                   <button 
                     onClick={() => {
